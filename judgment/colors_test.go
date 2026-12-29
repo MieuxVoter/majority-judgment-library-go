@@ -2,6 +2,7 @@ package judgment
 
 import (
 	"image/color"
+	"math"
 	"testing"
 
 	"github.com/lucasb-eyer/go-colorful"
@@ -16,6 +17,32 @@ func hex(s string) color.Color {
 	return c
 }
 
+func TestDumpColorHexString(t *testing.T) {
+	c := color.RGBA64{R: 0x0123, G: 0x4500, B: 0x789a, A: 0xabcd}
+	assert.Equal(t, "0x014578ab", DumpColorHexString(c, "0x", true))
+	assert.Equal(t, "#014578", DumpColorHexString(c, "#", false))
+}
+
+func TestDumpPaletteHexString(t *testing.T) {
+	assert.Empty(t, DumpPaletteHexString(nil, ", ", "'"))
+	assert.Equal(t, "'#df3222', '#00a249'", DumpPaletteHexString(CreateDefaultPalette(2), ", ", "'"))
+}
+
+func TestGradientPastLastKey(t *testing.T) {
+	last := colorful.Color{G: 1}
+	gradient := gradientTable{
+		{Color: colorful.Color{R: 1}, Position: 0},
+		{Color: last, Position: 0.75},
+	}
+	assert.Equal(t, last, gradient.getInterpolatedColorFor(1))
+}
+
+func TestBakePaletteRejectsTransparentColor(t *testing.T) {
+	palette, err := bakePalette(3, color.Palette{color.Black, color.Transparent})
+	assert.EqualError(t, err, "bakePalette: color 1 is fully transparent")
+	assert.Nil(t, palette)
+}
+
 func TestCreatePalette(t *testing.T) {
 	type args struct {
 		amountOfColors int
@@ -27,11 +54,18 @@ func TestCreatePalette(t *testing.T) {
 		expectedAmountOfColors int
 	}{
 		{
-			name: "Palette of -1 is empty",
+			name: "Minimum integer cannot be negated",
+			args: args{
+				amountOfColors: math.MinInt,
+			},
+			want: []color.Color{},
+		},
+		{
+			name: "Negative size uses its absolute value",
 			args: args{
 				amountOfColors: -1,
 			},
-			want: []color.Color{},
+			want: []color.Color{hex("#00a249")},
 		},
 		{
 			name: "Palette of 0 is empty",
@@ -160,6 +194,9 @@ func TestCreatePalette(t *testing.T) {
 				assert.Equal(t, tt.expectedAmountOfColors, len(actual))
 			}
 			if nil != tt.want {
+				if !assert.Len(t, actual, len(tt.want)) {
+					return
+				}
 				for i, expectedColor := range tt.want {
 					// our test values are not as precise as colorful's colors
 					//assert.Equal(t, expectedColor, actual[i])
