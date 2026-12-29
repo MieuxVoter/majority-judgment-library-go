@@ -103,7 +103,6 @@ func CreateDefaultPalette(amountOfColors int) color.Palette {
 			color6,
 		})
 		if err != nil {
-			//panic("CreateDefaultPalette: failed to bake: "+err.Error())
 			return []color.Color{}
 		}
 		return palette
@@ -141,20 +140,13 @@ func DumpColorHexString(c color.Color, prefix string, withAlpha bool) string {
 	return out
 }
 
-// there probably is a colorful way to do this
+// Convert an opaque 24-bit RGB value to normalized color channels.
 func hexToRGB(hexColor int) color.Color {
-	rgba := color.RGBA{
-		R: uint8((hexColor & 0xff0000) >> 16),
-		G: uint8((hexColor & 0x00ff00) >> 8),
-		B: uint8((hexColor & 0x0000ff) >> 0),
-		A: 0xff,
+	return colorful.Color{
+		R: float64((hexColor>>16)&0xff) / 255,
+		G: float64((hexColor>>8)&0xff) / 255,
+		B: float64(hexColor&0xff) / 255,
 	}
-	c, success := colorful.MakeColor(rgba)
-	if !success {
-		panic("hexToRgb")
-	}
-
-	return c
 }
 
 // This table contains the "key" colors of the color gradient we want to generate.
@@ -194,7 +186,7 @@ func bakePalette(toLength int, keyColors color.Palette) (color.Palette, error) {
 	for colorIndex, colorObject := range keyColors {
 		colorfulColor, success := colorful.MakeColor(colorObject)
 		if !success {
-			panic("Bad palette color: alpha channel is probably 0.")
+			return nil, fmt.Errorf("bakePalette: color %d is fully transparent", colorIndex)
 		}
 		keyPoints = append(keyPoints, keyColor{
 			Color:    colorfulColor,

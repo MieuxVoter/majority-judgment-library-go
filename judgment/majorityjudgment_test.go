@@ -182,6 +182,19 @@ func TestUnbalancedTally(t *testing.T) {
 	assert.Nil(t, result, "Deliberation result should be nil")
 }
 
+func TestComputeScorePropagatesRegradingError(t *testing.T) {
+	// With 257 grades, the uint8 grade count wraps to 1. The median is
+	// grade 1, so moving its judgments to grade 0 is out of range.
+	tally := &ProposalTally{Tally: make([]uint64, 257)}
+	tally.Tally[0], tally.Tally[1] = 1, 2
+	original := tally.Copy()
+
+	score, err := (&MajorityJudgment{}).ComputeScore(tally, true)
+	assert.Error(t, err)
+	assert.Empty(t, score)
+	assert.Equal(t, original, tally)
+}
+
 func TestExcessivelyBigTally(t *testing.T) {
 	// math.MaxInt64 + 1 is a valid uint64 value, but we need to cast to int internally so it overflows
 	poll := &PollTally{
